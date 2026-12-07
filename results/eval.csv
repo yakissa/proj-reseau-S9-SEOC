@@ -1,0 +1,6 @@
+charge,config,req_s,lat_moy_us,p99_us,hit_pct
+petites,vanilla,441664,72.2,160,-
+nombreuses,vanilla,405424,78.6,170,-
+grandes,vanilla,346660,92.0,200,-
+petites,sr,210293,151.9,350,-
+nombreuses,sr,230726,138.4,210,-
