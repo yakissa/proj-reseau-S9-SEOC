@@ -1,0 +1,92 @@
+{
+  "bench.sh": {
+    "mtime": 1796654321.0,
+    "seen": 1796657170.899062,
+    "ast_hash": "7a297536bb101b6883f91f8ebe00f3ff",
+    "semantic_hash": "7a297536bb101b6883f91f8ebe00f3ff"
+  },
+  "bmc.bpf.c": {
+    "mtime": 1796654321.0,
+    "seen": 1796657170.8990688,
+    "ast_hash": "4e4f0ec5f48edded00c78754f0cbe73e",
+    "semantic_hash": "4e4f0ec5f48edded00c78754f0cbe73e"
+  },
+  "bmc_cache.bpf.c": {
+    "mtime": 1796654320.0,
+    "seen": 1796657170.8990722,
+    "ast_hash": "9f040fb048187a73daf3fcd31e604ce8",
+    "semantic_hash": "9f040fb048187a73daf3fcd31e604ce8"
+  },
+  "bmc_common.h": {
+    "mtime": 1796654320.0,
+    "seen": 1796657170.8990743,
+    "ast_hash": "73480223bd1798ee6b20015f738ca3e6",
+    "semantic_hash": "73480223bd1798ee6b20015f738ca3e6"
+  },
+  "bmc_loader.c": {
+    "mtime": 1796654321.0,
+    "seen": 1796657170.8990803,
+    "ast_hash": "31fee976df12d147387e55fc6e0f863b",
+    "semantic_hash": "31fee976df12d147387e55fc6e0f863b"
+  },
+  "bmc_pass.bpf.c": {
+    "mtime": 1796654321.0,
+    "seen": 1796657170.8990815,
+    "ast_hash": "c047a5430bd783db099de25feb207980",
+    "semantic_hash": "c047a5430bd783db099de25feb207980"
+  },
+  "bmc_test.c": {
+    "mtime": 1796654320.0,
+    "seen": 1796657170.8990834,
+    "ast_hash": "afaa375d3d67aa5b0966fe8c097ffe88",
+    "semantic_hash": "afaa375d3d67aa5b0966fe8c097ffe88"
+  },
+  "bmc_xdp.h": {
+    "mtime": 1796654321.0,
+    "seen": 1796657170.8990848,
+    "ast_hash": "2ee9e17501f9107fa00dc62127b10f28",
+    "semantic_hash": "2ee9e17501f9107fa00dc62127b10f28"
+  },
+  "eval.sh": {
+    "mtime": 1796654322.0,
+    "seen": 1796657170.8990862,
+    "ast_hash": "82e94a78041d59880da81e402f21416d",
+    "semantic_hash": "82e94a78041d59880da81e402f21416d"
+  },
+  "kvstore.c": {
+    "mtime": 1796654320.0,
+    "seen": 1796657170.8990877,
+    "ast_hash": "9d985eed6d0f16156a6e3839e3524f2d",
+    "semantic_hash": "9d985eed6d0f16156a6e3839e3524f2d"
+  },
+  "loadgen.c": {
+    "mtime": 1796654320.0,
+    "seen": 1796657170.899089,
+    "ast_hash": "0cd6103e262e29437130aae350a22d65",
+    "semantic_hash": "0cd6103e262e29437130aae350a22d65"
+  },
+  "run_tests.sh": {
+    "mtime": 1796654322.0,
+    "seen": 1796657170.899091,
+    "ast_hash": "96de5a055031ae3e9d618137084b8224",
+    "semantic_hash": "96de5a055031ae3e9d618137084b8224"
+  },
+  "test_kvstore.py": {
+    "mtime": 1796654321.0,
+    "seen": 1796657170.8990924,
+    "ast_hash": "2ab04bbddc270ffd30081fceca20c7c4",
+    "semantic_hash": "2ab04bbddc270ffd30081fceca20c7c4"
+  },
+  "README.md": {
+    "mtime": 1796654320.0,
+    "seen": 1796657170.8990939,
+    "ast_hash": "7cdd7fae7841428c85b6132c314b837f",
+    "semantic_hash": "7cdd7fae7841428c85b6132c314b837f"
+  },
+  "results/eval.md": {
+    "mtime": 1796654322.0,
+    "seen": 1796657170.899099,
+    "ast_hash": "be9904e4cf0fa7ef0e8d18af5c7fb608",
+    "semantic_hash": "be9904e4cf0fa7ef0e8d18af5c7fb608"
+  }
+}
