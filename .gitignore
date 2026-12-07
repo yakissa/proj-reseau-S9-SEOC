@@ -1,0 +1,26 @@
+# Objets et binaires compilés
+*.o
+*.so
+*.a
+*.d
+bmc_loader
+bmc_test
+kvstore
+loadgen
+toy-kvs/kvstore
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# graphify : cache et chemins locaux (on garde graph.json, graph.html, GRAPH_REPORT.md)
+graphify-out/cache/
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/cost.json
+
+# Divers
+*.swp
+*~
+.DS_Store
