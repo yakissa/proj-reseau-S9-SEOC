@@ -1,0 +1,62 @@
+== répétition 1/5
+  petites     vanilla      317115 req/s   moy  100.7 us   p99  1030 us   hit BMC -
+  nombreuses  vanilla      287122 req/s   moy  111.2 us   p99   790 us   hit BMC -
+  grandes     vanilla      254214 req/s   moy  125.6 us   p99   790 us   hit BMC -
+  petites     sr           260444 req/s   moy  122.5 us   p99   920 us   hit BMC -
+  nombreuses  sr           277505 req/s   moy  115.0 us   p99  1480 us   hit BMC -
+  grandes     sr           271221 req/s   moy  117.7 us   p99   630 us   hit BMC -
+  petites     bmc          445943 req/s   moy   71.3 us   p99   170 us   hit BMC 95.1
+  nombreuses  bmc          314057 req/s   moy  101.3 us   p99  4060 us   hit BMC 79.6
+  grandes     bmc          256855 req/s   moy  124.3 us   p99  3920 us   hit BMC 0.0
+== répétition 2/5
+  petites     vanilla      296848 req/s   moy  107.5 us   p99  1180 us   hit BMC -
+  nombreuses  vanilla      312790 req/s   moy  102.0 us   p99   950 us   hit BMC -
+  grandes     vanilla      277225 req/s   moy  115.2 us   p99   600 us   hit BMC -
+  petites     sr           243985 req/s   moy  130.8 us   p99  4060 us   hit BMC -
+  nombreuses  sr           284813 req/s   moy  112.0 us   p99  1030 us   hit BMC -
+  grandes     sr           261592 req/s   moy  122.0 us   p99  3830 us   hit BMC -
+  petites     bmc          473409 req/s   moy   67.1 us   p99   100 us   hit BMC 95.2
+  nombreuses  bmc          316353 req/s   moy  100.5 us   p99  4060 us   hit BMC 79.7
+  grandes     bmc          236788 req/s   moy  134.8 us   p99   860 us   hit BMC 0.0
+== répétition 3/5
+  petites     vanilla      376850 req/s   moy   84.6 us   p99   690 us   hit BMC -
+  nombreuses  vanilla      299765 req/s   moy  106.5 us   p99   760 us   hit BMC -
+  grandes     vanilla      276827 req/s   moy  115.3 us   p99   500 us   hit BMC -
+  petites     sr           320692 req/s   moy   99.5 us   p99  1030 us   hit BMC -
+  nombreuses  sr           281303 req/s   moy  113.4 us   p99  1170 us   hit BMC -
+  grandes     sr           207137 req/s   moy  154.2 us   p99   450 us   hit BMC -
+  petites     bmc          491336 req/s   moy   64.7 us   p99    70 us   hit BMC 95.2
+  nombreuses  bmc          329148 req/s   moy   96.6 us   p99  4060 us   hit BMC 79.6
+  grandes     bmc          237926 req/s   moy  134.1 us   p99  4090 us   hit BMC 0.0
+== répétition 4/5
+  petites     vanilla      313536 req/s   moy  101.8 us   p99  1050 us   hit BMC -
+  nombreuses  vanilla      306768 req/s   moy  103.9 us   p99   860 us   hit BMC -
+  grandes     vanilla      249429 req/s   moy  128.0 us   p99   780 us   hit BMC -
+  petites     sr           330951 req/s   moy   96.4 us   p99   590 us   hit BMC -
+  nombreuses  sr           279064 req/s   moy  114.3 us   p99  3120 us   hit BMC -
+  grandes     sr           261307 req/s   moy  122.1 us   p99  4090 us   hit BMC -
+  petites     bmc          458281 req/s   moy   69.4 us   p99   140 us   hit BMC 95.2
+  nombreuses  bmc          300752 req/s   moy  105.8 us   p99  4080 us   hit BMC 79.7
+  grandes     bmc          251449 req/s   moy  127.0 us   p99   570 us   hit BMC 0.0
+== répétition 5/5
+  petites     vanilla      309693 req/s   moy  103.1 us   p99  1040 us   hit BMC -
+  nombreuses  vanilla      286572 req/s   moy  111.3 us   p99   710 us   hit BMC -
+  grandes     vanilla      255896 req/s   moy  124.8 us   p99   610 us   hit BMC -
+  petites     sr           262849 req/s   moy  121.4 us   p99   780 us   hit BMC -
+  nombreuses  sr           278503 req/s   moy  114.6 us   p99  1040 us   hit BMC -
+  grandes     sr           229684 req/s   moy  139.0 us   p99  4100 us   hit BMC -
+  petites     bmc          467597 req/s   moy   68.0 us   p99   140 us   hit BMC 95.2
+  nombreuses  bmc          324415 req/s   moy   98.0 us   p99  4070 us   hit BMC 79.6
+  grandes     bmc          249425 req/s   moy  127.9 us   p99  4090 us   hit BMC 0.0
+
+| Charge | Configuration | Débit médian (req/s) | min – max | Latence moy. (µs) | p99 (µs) | Taux de succès du cache |
+|---|---|---:|---:|---:|---:|---:|
+| 10 000 clés, valeurs de 32 o | kvstore (socket partagée) | 313 536 | 296 848 – 376 850 | 101.8 | 1040 | — |
+| 10 000 clés, valeurs de 32 o | kvstore -r (SO_REUSEPORT) | 262 849 | 243 985 – 330 951 | 121.4 | 920 | — |
+| 10 000 clés, valeurs de 32 o | kvstore -r + BMC | 467 597 | 445 943 – 491 336 | 68.0 | 140 | 95.2 % |
+| 100 000 clés, valeurs de 32 o | kvstore (socket partagée) | 299 765 | 286 572 – 312 790 | 106.5 | 790 | — |
+| 100 000 clés, valeurs de 32 o | kvstore -r (SO_REUSEPORT) | 279 064 | 277 505 – 284 813 | 114.3 | 1170 | — |
+| 100 000 clés, valeurs de 32 o | kvstore -r + BMC | 316 353 | 300 752 – 329 148 | 100.5 | 4060 | 79.6 % |
+| 10 000 clés, valeurs de 1000 o (non cacheables) | kvstore (socket partagée) | 255 896 | 249 429 – 277 225 | 124.8 | 610 | — |
+| 10 000 clés, valeurs de 1000 o (non cacheables) | kvstore -r (SO_REUSEPORT) | 261 307 | 207 137 – 271 221 | 122.1 | 3830 | — |
+| 10 000 clés, valeurs de 1000 o (non cacheables) | kvstore -r + BMC | 249 425 | 236 788 – 256 855 | 127.9 | 3920 | 0.0 % |
