@@ -31,6 +31,9 @@
 
           bpfSources = testsBpfSources // {
             buildxdp = ./src/buildxdp.c;
+            jumpbpfcalls = ./src/jumpbpfcalls.c;
+            jump_stage_udp = ./src/jump_stage_udp.c;
+            jump_stage_get = ./src/jump_stage_get.c;
           };
 
           bpfNames = builtins.attrNames bpfSources;
