@@ -4,6 +4,8 @@ Reproduction de l'approche de l'article *BMC: Accelerating Memcached using Safe 
 
 Testé sur Ubuntu 24.04, noyau 6.x, clang, libbpf 1.3, sur l'interface `lo` en mode XDP `generic`.
 
+> **Documentation détaillée avec schémas** dans [`docs/`](docs/README.md) : [concepts](docs/01-concepts.md) (eBPF, XDP, TC, Memcached), [architecture](docs/02-architecture.md), [chemin d'un paquet](docs/03-chemin-paquet.md), [implémentation](docs/04-implementation.md), [étapes](docs/05-etapes.md), [tests](docs/06-tests.md), [évaluation](docs/07-evaluation.md), [guide pratique](docs/08-guide-pratique.md).
+
 ## 1. Fichiers
 
 | Étape | Fichiers | Rôle |
