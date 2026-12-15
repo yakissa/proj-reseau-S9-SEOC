@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Génère results/eval.md (tableau + figures Mermaid) à partir de results/eval.csv.  Usage : report.py [eval.csv]"""
+"""Génère results/<nom>.md (tableau + figures Mermaid) à partir de results/<nom>.csv.  Usage : report.py [eval.csv]"""
 import csv, os, statistics, sys
 
 here = os.path.dirname(os.path.abspath(__file__))
@@ -45,8 +45,10 @@ def nice(x):
     step = 10 ** (len(str(int(x))) - 1)
     return int((x // step + 1) * step)
 
-md = ["# Résultats d'évaluation", "",
-      f"Médianes de {len(sel('petites', 'vanilla'))} répétitions, généré depuis `results/eval.csv` par `results/report.py`.", "",
+TITRES = {"eval": "run épinglé, PIN=1", "eval-sans-pin": "run sans épinglage"}
+nom = os.path.splitext(os.path.basename(src))[0]
+md = ["# Résultats d'évaluation (" + TITRES.get(nom, nom) + ")", "",
+      f"Médianes de {len(sel('petites', 'vanilla'))} répétitions, généré depuis `results/{os.path.basename(src)}` par `results/report.py`.", "",
       "## Débit médian (k req/s)", ""]
 for l, short, _ in LOADS:
     d = [(n, med(l, c, "req_s") / 1000) for c, n, _ in CFGS if sel(l, c)]
@@ -62,4 +64,4 @@ if any(sel(l, "bmc") for l, _, _ in LOADS):
     md += ["## Taux de succès du cache BMC", "",
            chart("Taux de succès du cache BMC (%)", "%", [n for n, _ in d], [v for _, v in d], 100), ""]
 md += ["## Tableau complet", "", table, ""]
-open(os.path.join(here, "eval.md"), "w", encoding="utf-8").write("\n".join(md))
+open(os.path.join(here, os.path.splitext(os.path.basename(src))[0] + ".md"), "w", encoding="utf-8").write("\n".join(md))
