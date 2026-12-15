@@ -133,6 +133,7 @@
             MAKEFLAGS = "ARCH_INC=${pkgs.linuxHeaders}/include";
 
             shellHook = ''
+              export LC_ALL=C.UTF-8
               export BMC_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo "$PWD")"
               [ -f "$BMC_ROOT/Makefile" ] || echo "attention : Makefile introuvable dans $BMC_ROOT (lancez nix develop depuis le dépôt)"
               echo "Commandes : bmc-build | bmc-load [objet.bpf.o] | bmc-run [vanilla|sr|bmc] | bmc-tests | bmc-eval [d] [n] | bmc-detach"
