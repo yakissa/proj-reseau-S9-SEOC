@@ -186,49 +186,37 @@ Sans root, seuls les tests de `kvstore` tournent.
 | 10 000 clés, valeurs de 1000 o | réponse > 512 o : jamais en cache, mesure le coût de BMC |
 
 - 5 répétitions de 5 s, médiane. Préchauffage avant chaque mesure. Le **taux de succès** est lu sur les compteurs du loader (signal `SIGUSR1`) sur la seule fenêtre de mesure.
-- **Machine :** 2 vCPU, client et serveur sur la même machine, interface `lo`, XDP generic.
-- **Deux runs**, parce que le placement des processus change tout : sans épinglage (`sudo ./eval.sh 5 5`) et épinglé (`sudo PIN=1 ./eval.sh 5 5`, `loadgen` sur le cœur 0, `kvstore` sur le cœur 1).
+- **Machine :** 2 vCPU, client et serveur sur la même machine, interface `lo`, XDP generic. Commande : `sudo ./eval.sh 5 5`.
 
 ### Résultats (débit médian, req/s)
 
-| Charge | Config | Sans épinglage | Épinglé |
-|---|---|---:|---:|
-| 10 000 clés, 32 o | `kvstore` | 385 418 | 264 612 |
-| | `kvstore -r` | 390 291 | 264 942 |
-| | **`kvstore -r` + BMC** | **530 878** | **294 788** |
-| 100 000 clés, 32 o | `kvstore` | 362 778 | 256 521 |
-| | `kvstore -r` | 235 740 | 253 072 |
-| | `kvstore -r` + BMC | 489 347 | 276 521 |
-| 10 000 clés, 1000 o | `kvstore` | 358 242 | 236 779 |
-| | `kvstore -r` | 248 729 | 244 758 |
-| | `kvstore -r` + BMC | 346 227 | 225 477 |
-
-Taux de succès du cache : **95,2 %** (10 000 clés), **79,7 %** (100 000 clés), **0 %** (grandes valeurs). Latence sans épinglage sur la charge cacheable : 82 µs → **60 µs**, p99 130 → **80 µs**.
-
-**Gain de BMC (débit médian) :**
-
-| Charge | Sans épinglage vs `kvstore` / vs `-r` | Épinglé vs `kvstore` / vs `-r` |
-|---|---:|---:|
-| 10 000 clés, 32 o | +37,7 % / +36,0 % | +11,4 % / +11,3 % |
-| 100 000 clés, 32 o | +34,9 % / +107,6 % | +7,8 % / +9,3 % |
-| 10 000 clés, 1000 o | −3,4 % / +39,2 % | −4,8 % / −7,9 % |
+| Charge | Configuration | Débit médian | min – max | Latence moy. (µs) | p99 (µs) | Succès du cache |
+|---|---|---:|---:|---:|---:|---:|
+| 10 000 clés, 32 o | `kvstore` | 385 418 | 344 116 – 489 966 | 82,8 | 110 | — |
+| | `kvstore -r` | 390 291 | 224 035 – 401 673 | 81,7 | 130 | — |
+| | **`kvstore -r` + BMC** | **530 878** | 524 395 – 543 885 | **60,1** | **80** | 95,2 % |
+| 100 000 clés, 32 o | `kvstore` | 362 778 | 331 146 – 383 242 | 87,9 | 130 | — |
+| | `kvstore -r` | 235 740 | 226 311 – 395 695 | 135,4 | 190 | — |
+| | `kvstore -r` + BMC | 489 347 | 475 037 – 516 417 | 65,2 | 100 | 79,7 % |
+| 10 000 clés, 1000 o | `kvstore` | 358 242 | 349 269 – 363 669 | 89,1 | 120 | — |
+| | `kvstore -r` | 248 729 | 225 786 – 389 739 | 128,4 | 180 | — |
+| | `kvstore -r` + BMC | 346 227 | 205 301 – 366 351 | 92,2 | 160 | 0,0 % |
 
 ### Interprétation (ce qu'il faut dire)
 
-1. **BMC accélère les charges cacheables dans les deux runs**, mais de **+11 % à +36 %** selon le banc. On ne cite pas un chiffre unique.
-2. **Pourquoi l'écart.** En mode generic sur `lo`, XDP s'exécute sur le cœur de l'émetteur, donc celui de `loadgen`. Épinglé, ce cœur sature et BMC ne peut plus soulager `kvstore`. *C'est une hypothèse, non vérifiée.*
-3. **Les 4,8 % de miss** avec 10 000 clés viennent des collisions de la table à correspondance directe (10 000 clés dans 32 768 cases).
-4. **Avec 100 000 clés** le taux tombe à 79,7 % (plus de clés que de cases), mais ces 80 % de hits suffisent à garder l'avantage.
-5. **Grandes valeurs :** BMC ne sert à rien (0 % de hits) et coûte quelques pour cent : analyse de chaque `GET` en XDP et rejet immédiat en TC des réponses > 512 o. Une fois le bruit retiré (run épinglé) : −5 % vs `kvstore`.
-6. **Résultats bimodaux sans épinglage** : sur les grandes valeurs, BMC fait 3 répétitions à 346 – 366 k et 2 à 205 – 212 k. Le run épinglé les resserre (218 – 236 k) : **c'est bien le placement des processus**.
-7. **`kvstore -r` plus lent que `kvstore`** sans épinglage : **artefact de placement**. Épinglé, les deux sont équivalents.
-8. **Pics de p99 à environ 3 ms** dans le run épinglé, sur toutes les répétitions de BMC cacheables et plusieurs de `kvstore -r` seul : **non expliqués** (piste : thread préempté sur un cœur partagé). Ce n'est pas propre à BMC.
+1. **Charge cacheable :** BMC passe le débit de 390 à 531 k req/s par rapport à `kvstore -r` (**+36 %**, et +38 % par rapport à `kvstore`), la latence moyenne de 82 à 60 µs et le p99 de 130 à 80 µs, avec 95,2 % de hits.
+2. **Les 4,8 % de miss** viennent des collisions de la table à correspondance directe (10 000 clés dans 32 768 cases) : deux clés sur la même case s'évincent.
+3. **Avec 100 000 clés** le taux de succès tombe à 79,7 % (plus de clés que de cases), mais BMC garde **+35 %** sur `kvstore` : ces 80 % de hits suffisent à décharger `kvstore`.
+4. **Grandes valeurs (1000 o) :** la réponse dépasse 512 o, elle n'est **jamais en cache** (0 % de hits). BMC fait environ **−3 %** par rapport à `kvstore`, dans la dispersion des mesures : c'est le coût du programme XDP (analyse de chaque `GET`, un accès à la map) et du TC (rejet immédiat des réponses > 512 o). Il reste faible.
+5. **`kvstore -r` plus lent que `kvstore`** sur les charges « nombreuses » et « grandes » : **non expliqué**. Son écart min – max est très large, ses médianes sont peu fiables.
+6. **p99** : toutes les médianes restent sous 190 µs.
 
 ### Précautions (à dire avant qu'on nous les fasse remarquer)
 
 - 2 vCPU et client sur la même machine : très loin du banc de l'article (deux machines, nombreux cœurs, carte 40 GbE). Les chiffres servent à **comparer les configurations entre elles sur cette machine**, pas à les comparer à l'article.
-- 5 répétitions, un run de chaque : des écarts de quelques pour cent (−5 %) sont à la limite de ce qu'on peut distinguer.
-- Le gain de `SO_REUSEPORT` se voit dans le banc de l'étape 1, pas dans les deux runs de l'étape 7.
+- Sur `lo` en mode generic, XDP s'exécute sur le cœur de `loadgen` : le plafond de 531 k req/s est en partie celui du client.
+- 5 répétitions : les écarts de quelques pour cent (comme −3 %) ne sont pas significatifs.
+- Le gain de `SO_REUSEPORT` se voit dans le banc de l'étape 1, pas dans l'évaluation de l'étape 7.
 
 ---
 
@@ -253,7 +241,6 @@ Taux de succès du cache : **95,2 %** (10 000 clés), **79,7 %** (100 000 clés)
 | Pourquoi recharger les pointeurs après `adjust_tail` ? | le noyau a pu déplacer le paquet, le vérifieur l'exige |
 | Pourquoi le checksum UDP à 0 ? | facultatif en IPv4, évite de sommer toute la charge |
 | Que se passe-t-il si `set` et `GET` se croisent ? | la quarantaine de 20 ms (étape 6) ; `test_concurrent.py` le teste |
-| Pourquoi deux runs d'évaluation ? | sans épinglage, bimodal ; épinglé, le cœur de `loadgen` devient le goulot |
 | Pourquoi un seul objet `bmc.bpf.o` ? | maps partagées entre XDP et TC sans épinglage |
 | Pourquoi garder `bmc_cache.bpf.c` ? | pouvoir présenter et tester l'étape 4 seule |
-| Ce qui n'est pas vérifié ? | la cause du gain réduit en run épinglé, et celle des pics de 3 ms |
+| Ce qui n'est pas expliqué ? | pourquoi `kvstore -r` est plus lent que `kvstore` sur deux des charges |

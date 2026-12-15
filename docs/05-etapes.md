@@ -70,6 +70,6 @@ flowchart TB
 | Checksum UDP à 0 | Recalculer le checksum UDP | Facultatif en IPv4, évite de sommer toute la charge |
 | Traiter `delete` comme `set` | Ignorer `delete` | Sinon `get` après `delete` renvoie l'ancienne valeur |
 | Compteurs per-CPU | Compteurs atomiques | Pas de conflit entre CPU |
-| `PIN=1` dans `eval.sh` | Laisser l'ordonnanceur placer les processus | Mesures bimodales sans épinglage sur 2 vCPU |
+| `PIN=1` dans `eval.sh` | Laisser l'ordonnanceur placer les processus | Mesures très variables sans épinglage sur 2 vCPU |
 
 [← Implémentation](04-implementation.md) · [Sommaire](README.md) · [Tests →](06-tests.md)

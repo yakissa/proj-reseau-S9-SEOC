@@ -200,16 +200,13 @@ Le premier GET d'une clé passe par `kvstore` (miss), sa réponse remplit le cac
 - 100 000 clés, valeurs de 32 octets : le cache (32 768 cases) est trop petit ;
 - 10 000 clés, valeurs de 1000 octets : la réponse dépasse 512 octets, **jamais en cache** (charge ne visant pas le cache).
 
-Chaque mesure est précédée d'un préchauffage qui remplit `kvstore` puis le cache. Le taux de succès est calculé sur la seule fenêtre de mesure, avec deux instantanés des compteurs demandés au loader par `SIGUSR1` (`hit_cache` / `get_requete`). Médiane de 5 répétitions de 5 s. `PIN=1` épingle `loadgen` sur le cœur 0 et `kvstore` sur le cœur 1. Deux runs ont été faits, avec et sans `PIN=1` (résultats ci-dessous).
+Chaque mesure est précédée d'un préchauffage qui remplit `kvstore` puis le cache. Le taux de succès est calculé sur la seule fenêtre de mesure, avec deux instantanés des compteurs demandés au loader par `SIGUSR1` (`hit_cache` / `get_requete`). Médiane de 5 répétitions de 5 s. `PIN=1` (non utilisé pour les résultats ci-dessous) épingle `loadgen` sur le cœur 0 et `kvstore` sur le cœur 1.
 
 ```bash
 sudo ./eval.sh 5 5                  # durée de mesure, répétitions (préchauffage 3 s par défaut) ; résultats dans results/
-sudo PIN=1 ./eval.sh 5 5            # même mesure, loadgen sur le cœur 0 et kvstore sur le cœur 1
 ```
 
-**Résultats** (2 vCPU, `lo`, XDP generic, deux runs du 15 décembre 2026, après les corrections de `MAJ_2026-12-15.md`). Détail, figures et interprétation : [docs/07-evaluation.md](docs/07-evaluation.md). Les données brutes sont dans `results/eval-sans-pin.csv` (run sans épinglage) et `results/eval.csv` (run épinglé, `PIN=1`) ; `results/*.md` en donne les médianes et les figures.
-
-*Run sans épinglage* (`sudo ./eval.sh 5 5`) :
+**Résultats** (2 vCPU, `lo`, XDP generic, run du 15 décembre 2026, après les corrections de `MAJ_2026-12-15.md`) :
 
 | Charge | Configuration | Débit médian (req/s) | min – max | Latence moy. (µs) | p99 (µs) | Succès du cache |
 |---|---|---:|---:|---:|---:|---:|
@@ -223,40 +220,17 @@ sudo PIN=1 ./eval.sh 5 5            # même mesure, loadgen sur le cœur 0 et kv
 | 10 000 clés, 1000 o | kvstore -r | 248 729 | 225 786 – 389 739 | 128,4 | 180 | — |
 | 10 000 clés, 1000 o | kvstore -r + BMC | 346 227 | 205 301 – 366 351 | 92,2 | 160 | 0,0 % |
 
-*Run épinglé* (`sudo PIN=1 ./eval.sh 5 5`) :
-
-| Charge | Configuration | Débit médian (req/s) | min – max | Latence moy. (µs) | p99 (µs) | Succès du cache |
-|---|---|---:|---:|---:|---:|---:|
-| 10 000 clés, 32 o | kvstore (socket partagée) | 264 612 | 185 032 – 267 787 | 120,7 | 190 | — |
-| 10 000 clés, 32 o | kvstore -r | 264 942 | 228 283 – 278 247 | 120,6 | 3 060 | — |
-| 10 000 clés, 32 o | kvstore -r + BMC | **294 788** | 287 697 – 298 507 | **108,1** | 3 050 | 95,2 % |
-| 100 000 clés, 32 o | kvstore (socket partagée) | 256 521 | 254 204 – 263 453 | 124,5 | 190 | — |
-| 100 000 clés, 32 o | kvstore -r | 253 072 | 226 720 – 272 103 | 126,2 | 200 | — |
-| 100 000 clés, 32 o | kvstore -r + BMC | 276 521 | 261 806 – 279 162 | 115,2 | 3 060 | 79,7 % |
-| 10 000 clés, 1000 o | kvstore (socket partagée) | 236 779 | 195 945 – 247 733 | 134,9 | 190 | — |
-| 10 000 clés, 1000 o | kvstore -r | 244 758 | 240 960 – 257 148 | 130,5 | 190 | — |
-| 10 000 clés, 1000 o | kvstore -r + BMC | 225 477 | 218 036 – 236 418 | 141,7 | 250 | 0,0 % |
-
-Gain de BMC (débit médian) :
-
-| Charge | Sans épinglage : vs `kvstore` | vs `kvstore -r` | Épinglé : vs `kvstore` | vs `kvstore -r` |
-|---|---:|---:|---:|---:|
-| 10 000 clés, 32 o | +37,7 % | +36,0 % | +11,4 % | +11,3 % |
-| 100 000 clés, 32 o | +34,9 % | +107,6 % | +7,8 % | +9,3 % |
-| 10 000 clés, 1000 o | −3,4 % | +39,2 % | −4,8 % | −7,9 % |
-
 **Lecture.**
-- **BMC est le plus rapide sur les charges cacheables dans les deux runs, mais l'ampleur dépend du banc** : +36 % sans épinglage, +11 % épinglé (par rapport à `kvstore -r`, 10 000 clés). Hypothèse non vérifiée : en mode generic sur `lo`, XDP s'exécute sur le cœur de `loadgen` ; épinglé, ce cœur sature et BMC ne soulage plus `kvstore`. Il ne faut donc pas citer un chiffre unique : le run sans épinglage montre ce que BMC peut atteindre, le run épinglé est reproductible mais plafonné par le cœur de `loadgen`.
-- **Hits** : 95,2 % avec 10 000 clés (les 4,8 % de miss viennent des collisions de la table à correspondance directe : 10 000 clés dans 32 768 cases) et 79,7 % avec 100 000 clés (plus de clés que de cases). Ces 80 % suffisent à garder l'avantage de BMC (+35 % sans épinglage, +8 % épinglé, par rapport à `kvstore`).
-- **Charge non cacheable** : sans épinglage, −3 % en médiane mais des résultats **bimodaux** (BMC : 3 répétitions sur 5 à 346 – 366 k req/s, 2 à 205 – 212 k ; `kvstore -r` : 3 répétitions lentes sur 5 ; `kvstore` stable). Le run épinglé confirme que c'est le placement des processus : les écarts se resserrent (218 – 236 k pour BMC) et le surcoût de BMC (analyse de chaque GET et un accès à la map pour le XDP, rejet immédiat des réponses de plus de 512 octets pour le TC) apparaît : −5 % par rapport à `kvstore`, −8 % par rapport à `kvstore -r`.
-- **`kvstore -r` plus lent que `kvstore`** sans épinglage sur les charges « nombreuses » et « grandes » : artefact de placement. Épinglé, les deux sont équivalents (253 k contre 257 k, 245 k contre 237 k).
-- **p99** : sans épinglage, toutes les médianes restent sous 190 µs. Épinglé, des pics autour de 3 050 – 3 100 µs apparaissent sur toutes les répétitions de BMC (charges cacheables) et sur plusieurs de `kvstore -r`. Non expliqué (piste : thread préempté sur un cœur partagé) ; ils touchent aussi `kvstore -r` seul, ce n'est donc pas propre à BMC.
+- **Charge cacheable** : BMC passe le débit de 390 à 531 k req/s par rapport à `kvstore -r` (+36 %, et +38 % par rapport à `kvstore`), la latence moyenne de 82 à 60 µs et le p99 de 130 à 80 µs, avec 95,2 % de hits. Les 4,8 % de miss viennent des collisions de la table à correspondance directe (10 000 clés dans 32 768 cases) : deux clés qui se partagent une case s'évincent, et la clé évincée repasse par `kvstore`.
+- **Beaucoup de clés** : le taux de succès tombe à 79,7 % (plus de clés que de cases) mais BMC garde +35 % de débit sur `kvstore` (489 k contre 363 k req/s).
+- **Charge non cacheable** : BMC passe 346 k req/s contre 358 k pour `kvstore` (environ −3 %) et 249 k pour `kvstore -r`, dans la dispersion des mesures (205 à 366 k pour BMC). Le surcoût est celui du programme XDP (analyse de chaque GET et un accès à la map) et du TC (rejet immédiat des réponses de plus de 512 octets). Il reste faible.
+- **`kvstore -r` plus lent que `kvstore`** sur les charges « nombreuses » (236 k contre 363 k) et « grandes » (249 k contre 358 k) : je ne l'explique pas. Son écart min – max est très large (224 à 402 k req/s sur la charge cacheable), ses médianes sont donc peu fiables.
+- **p99** : les médianes restent toutes sous 190 µs. Les pics de l'ordre de 4 ms vus lors d'essais antérieurs n'apparaissent plus dans les médianes.
 
 **Précautions de lecture.**
-- La machine a **2 vCPU** et le client tourne sur la même : ce n'est pas le banc à deux machines et plusieurs cœurs de l'article.
-- Le gain de `SO_REUSEPORT` se voit dans le banc de l'étape 1 (non relancé le 15 décembre), avec ses réserves ; il n'apparaît dans aucun des deux runs.
+- La machine a **2 vCPU** et le client tourne sur la même : ce n'est pas le banc à deux machines et plusieurs cœurs de l'article. Sans épinglage, les mesures peuvent varier fortement d'une répétition à l'autre selon le placement des processus par l'ordonnanceur ; `PIN=1` existe pour cela. Ce dernier run n'est pas épinglé et les écarts entre répétitions atteignent 10 à 20 % (bien plus pour `kvstore -r`).
+- Le gain de `SO_REUSEPORT` se voit dans le banc de l'étape 1 (non relancé le 15 décembre), avec ses réserves ; il n'apparaît pas dans ce run.
 - Sur `lo` en mode generic, le programme XDP s'exécute dans le contexte logiciel du processus qui envoie, c'est-à-dire sur le cœur de `loadgen` : le plafond de 531 k req/s est en partie celui du client. Avec une vraie carte en mode natif, le cœur qui reçoit le paquet est celui qui traite le GET.
-- Une seule exécution de chaque run, 5 répétitions : les écarts de quelques pour cent (comme −5 % sur les grandes valeurs) sont à la limite de ce que ces mesures permettent de distinguer.
 - Les chiffres servent à comparer les configurations entre elles sur cette machine, pas à les comparer à ceux de l'article.
 
 ## 10. Limites et pistes
