@@ -14,12 +14,6 @@ __pycache__/
 *.pyc
 .venv/
 
-# graphify : cache et chemins locaux (on garde graph.json, graph.html, GRAPH_REPORT.md)
-graphify-out/cache/
-graphify-out/.graphify_python
-graphify-out/.graphify_root
-graphify-out/cost.json
-
 # Divers
 *.swp
 *~
