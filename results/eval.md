@@ -1,3 +1,71 @@
+# Résultats d'évaluation
+
+Médianes de 5 répétitions, généré depuis `results/eval.csv` par `results/report.py`.
+
+## Débit médian (k req/s)
+
+```mermaid
+xychart-beta
+    title "Débit médian (k req/s) - 10 000 clés, 32 o"
+    x-axis ["kvstore", "kvstore -r", "kvstore -r + BMC"]
+    y-axis "k req/s" 0 --> 600
+    bar [385.4, 390.3, 530.9]
+```
+
+```mermaid
+xychart-beta
+    title "Débit médian (k req/s) - 100 000 clés, 32 o"
+    x-axis ["kvstore", "kvstore -r", "kvstore -r + BMC"]
+    y-axis "k req/s" 0 --> 500
+    bar [362.8, 235.7, 489.3]
+```
+
+```mermaid
+xychart-beta
+    title "Débit médian (k req/s) - 10 000 clés, 1000 o"
+    x-axis ["kvstore", "kvstore -r", "kvstore -r + BMC"]
+    y-axis "k req/s" 0 --> 400
+    bar [358.2, 248.7, 346.2]
+```
+
+## Latence p99 (µs)
+
+```mermaid
+xychart-beta
+    title "Latence p99 (µs) - 10 000 clés, 32 o"
+    x-axis ["kvstore", "kvstore -r", "kvstore -r + BMC"]
+    y-axis "µs" 0 --> 200
+    bar [110.0, 130.0, 80.0]
+```
+
+```mermaid
+xychart-beta
+    title "Latence p99 (µs) - 100 000 clés, 32 o"
+    x-axis ["kvstore", "kvstore -r", "kvstore -r + BMC"]
+    y-axis "µs" 0 --> 200
+    bar [130.0, 190.0, 100.0]
+```
+
+```mermaid
+xychart-beta
+    title "Latence p99 (µs) - 10 000 clés, 1000 o"
+    x-axis ["kvstore", "kvstore -r", "kvstore -r + BMC"]
+    y-axis "µs" 0 --> 200
+    bar [120.0, 180.0, 160.0]
+```
+
+## Taux de succès du cache BMC
+
+```mermaid
+xychart-beta
+    title "Taux de succès du cache BMC (%)"
+    x-axis ["10 000 clés, 32 o", "100 000 clés, 32 o", "10 000 clés, 1000 o"]
+    y-axis "%" 0 --> 100
+    bar [95.2, 79.7, 0.0]
+```
+
+## Tableau complet
+
 | Charge | Configuration | Débit médian (req/s) | min – max | Latence moy. (µs) | p99 (µs) | Taux de succès du cache |
 |---|---|---:|---:|---:|---:|---:|
 | 10 000 clés, valeurs de 32 o | kvstore (socket partagée) | 385 418 | 344 116 – 489 966 | 82.8 | 110 | — |

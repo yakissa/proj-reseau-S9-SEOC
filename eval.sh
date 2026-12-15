@@ -12,7 +12,7 @@
 # fenêtre de mesure.
 #
 # usage: sudo ./eval.sh [duree_mesure_s=5] [repetitions=3] [preechauffage_s=3]
-#        résultats : results/eval.csv (toutes les mesures) et results/eval.md (médianes)
+#        résultats : results/eval.csv (toutes les mesures) et results/eval.md (médianes + figures)
 cd "$(dirname "$0")" || exit 1
 DUR=${1:-5}; REP=${2:-3}; WARM=${3:-3}
 SRV_THREADS=2; LG_THREADS=2; WIN=16
@@ -85,25 +85,7 @@ done
 chmod 644 "$CSV_NEW"                 # mktemp crée en 600 : le fichier doit rester lisible hors root
 mv "$CSV_NEW" "$CSV"
 [ -n "$SUDO_UID" ] && chown "$SUDO_UID:$SUDO_GID" "$CSV"
-python3 - $CSV > results/eval.md <<'EOF'
-import csv, statistics, sys
-rows = list(csv.DictReader(open(sys.argv[1])))
-loads = [("petites", "10 000 clés, valeurs de 32 o"), ("nombreuses", "100 000 clés, valeurs de 32 o"),
-         ("grandes", "10 000 clés, valeurs de 1000 o (non cacheables)")]
-print("| Charge | Configuration | Débit médian (req/s) | min – max | Latence moy. (µs) | p99 (µs) | Taux de succès du cache |")
-print("|---|---|---:|---:|---:|---:|---:|")
-names = {"vanilla": "kvstore (socket partagée)", "sr": "kvstore -r (SO_REUSEPORT)", "bmc": "kvstore -r + BMC"}
-for key, label in loads:
-    for cfg in ("vanilla", "sr", "bmc"):
-        sel = [r for r in rows if r["charge"] == key and r["config"] == cfg]
-        if not sel:
-            continue
-        med = lambda f: statistics.median(float(r[f]) for r in sel)
-        hit = f"{med('hit_pct'):.1f} %" if cfg == "bmc" else "—"
-        fmt = lambda x: f"{x:,.0f}".replace(",", " ")
-        vals = [float(r["req_s"]) for r in sel]
-        print(f"| {label} | {names[cfg]} | {fmt(med('req_s'))} | {fmt(min(vals))} – {fmt(max(vals))} | "
-              f"{med('lat_moy_us'):.1f} | {med('p99_us'):.0f} | {hit} |")
-EOF
+python3 results/report.py "$CSV"
+[ -n "$SUDO_UID" ] && chown "$SUDO_UID:$SUDO_GID" results/eval.md
 echo
 cat results/eval.md
