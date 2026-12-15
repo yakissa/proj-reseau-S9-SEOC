@@ -29,7 +29,7 @@ make                     # kvstore, loadgen, bmc_pass.bpf.o, bmc_cache.bpf.o, bm
 sudo ./run_tests.sh      # tous les tests
 ```
 
-Sous NixOS : voir [Nix-pour-Alice/NIXOS.md](Nix-pour-Alice/NIXOS.md) (`nix develop ./Nix-pour-Alice`, puis `bmc-build`, `bmc-run`, `bmc-tests`).
+Sous NixOS : voir [NIXOS.md](NIXOS.md) (`nix develop`, puis `bmc-build`, `bmc-run`, `bmc-tests`).
 
 `run_tests.sh` enchaîne :
 

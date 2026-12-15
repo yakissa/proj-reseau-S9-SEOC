@@ -1,6 +1,6 @@
 # Utiliser le projet sous NixOS (flake)
 
-Le fichier `Nix-pour-Alice/flake.nix` fournit un shell de développement avec toutes les dépendances (clang pour
+Le fichier `flake.nix` fournit un shell de développement avec toutes les dépendances (clang pour
 l'eBPF, libbpf, libelf, zlib, en-têtes du noyau, python3, iproute2, perf, bpftool) et des commandes
 qui compilent, chargent les programmes eBPF et lancent les tests ou les mesures.
 
@@ -19,20 +19,20 @@ qui compilent, chargent les programmes eBPF et lancent les tests ou les mesures.
 4. Un flake ne voit que les fichiers suivis par git. Après avoir récupéré le dépôt, ou si vous
    avez modifié le flake :
    ```bash
-   git add Nix-pour-Alice/flake.nix Nix-pour-Alice/flake.lock   # flake.lock est créé au premier "nix develop"
+   git add flake.nix flake.lock     # flake.lock est créé au premier "nix develop"
    ```
 
 ## Utilisation
 
 ```bash
 cd proj-reseau-S9-SEOC
-nix develop ./Nix-pour-Alice   # entre dans le shell (premier lancement : téléchargement)
+nix develop                # entre dans le shell (premier lancement : téléchargement)
 bmc-build                  # compile kvstore, loadgen, *.bpf.o, bmc_loader, bmc_test
 bmc-tests                  # tous les tests (demande le mot de passe sudo)
 bmc-run bmc                # kvstore -r + cache BMC + loadgen, puis compteurs
 ```
 
-Toutes les commandes se lancent **depuis le shell `nix develop ./Nix-pour-Alice`**, n'importe où dans le dépôt. Le flake est dans ce sous-dossier ; le projet (`Makefile`, sources) reste à la racine, que le flake retrouve avec `git rev-parse --show-toplevel`.
+Toutes les commandes se lancent **depuis le shell `nix develop`**, à la racine du projet.
 
 | Commande | Rôle |
 |---|---|
@@ -81,6 +81,6 @@ PIN=1 bmc-eval 5 5                               # évaluation avec épinglage d
 | `fatal error: 'asm/types.h' file not found` | `MAKEFLAGS` n'est pas défini : vous n'êtes pas dans `nix develop`. |
 | `bmc-load` : `attache XDP … impossible : File exists` | Un XDP est déjà sur l'interface : `bmc-detach`. |
 | `chargement impossible (vérifieur ? droits root ?)` | Pas root, ou noyau trop ancien. Vérifier `uname -r` (≥ 5.18). |
-| `path:… does not contain a flake.nix` ou fichier introuvable | Le fichier n'est pas suivi par git : `git add Nix-pour-Alice/flake.nix`. |
+| `path:… does not contain a flake.nix` ou fichier introuvable | Le fichier n'est pas suivi par git : `git add flake.nix`. |
 | `error: experimental Nix feature 'flakes' is disabled` | Activer les flakes (voir Prérequis), ou ajouter `--extra-experimental-features 'nix-command flakes'`. |
 | Le résultat de `bmc-eval` varie beaucoup | Machine à peu de cœurs : relancer avec `PIN=1`. |
