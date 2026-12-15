@@ -188,7 +188,7 @@ Le premier GET d'une clé passe par `kvstore` (miss), sa réponse remplit le cac
 
 **Limites connues.**
 - Seule la **première commande du segment TCP** est examinée. Dans un segment qui en contient plusieurs (pipelining), les suivantes ne sont pas vues. Une ligne de commande coupée par la fin du segment n'est pas non plus reconnue.
-- **Fenêtre de course** : un GET traité par `kvstore` juste avant un `set` peut voir sa réponse (ancienne valeur) copiée dans le cache *après* l'invalidation du `set`. L'entrée reste alors périmée jusqu'au prochain `set` ou remplissage de cette case. Le test aléatoire ne peut pas le produire car il est séquentiel.
+- **Fenêtre de course** : un GET traité par `kvstore` juste avant un `set` peut voir sa réponse (ancienne valeur) émise *après* l'invalidation du `set`. Depuis le 15 décembre 2026, le `set` ouvre une **quarantaine** de 20 ms (`--quarantine-ms`) pendant laquelle le TC ne remplit plus la case : la fenêtre est fermée en pratique, sans garantie absolue (une réponse retardée de plus de 20 ms serait encore copiée). `test_concurrent.py` teste ce cas.
 
 ## 9. Étape 7 : évaluation
 
@@ -198,36 +198,37 @@ Le premier GET d'une clé passe par `kvstore` (miss), sa réponse remplit le cac
 - 100 000 clés, valeurs de 32 octets : le cache (32 768 cases) est trop petit ;
 - 10 000 clés, valeurs de 1000 octets : la réponse dépasse 512 octets, **jamais en cache** (charge ne visant pas le cache).
 
-Chaque mesure est précédée d'un préchauffage qui remplit `kvstore` puis le cache. Le taux de succès est calculé sur la seule fenêtre de mesure, avec deux instantanés des compteurs demandés au loader par `SIGUSR1` (`hit_cache` / `get_requete`). Médiane de 5 répétitions de 4 s. `PIN=1` épingle `loadgen` sur le cœur 0 et `kvstore` sur le cœur 1.
+Chaque mesure est précédée d'un préchauffage qui remplit `kvstore` puis le cache. Le taux de succès est calculé sur la seule fenêtre de mesure, avec deux instantanés des compteurs demandés au loader par `SIGUSR1` (`hit_cache` / `get_requete`). Médiane de 5 répétitions de 5 s. `PIN=1` (non utilisé pour les résultats ci-dessous) épingle `loadgen` sur le cœur 0 et `kvstore` sur le cœur 1.
 
 ```bash
-sudo PIN=1 ./eval.sh 4 5 2          # durée de mesure, répétitions, préchauffage ; résultats dans results/
+sudo ./eval.sh 5 5                  # durée de mesure, répétitions (préchauffage 3 s par défaut) ; résultats dans results/
 ```
 
-**Résultats** (2 vCPU, `lo`, XDP generic) :
+**Résultats** (2 vCPU, `lo`, XDP generic, run du 15 décembre 2026, après les corrections de `MAJ_2026-12-15.md`) :
 
 | Charge | Configuration | Débit médian (req/s) | min – max | Latence moy. (µs) | p99 (µs) | Succès du cache |
 |---|---|---:|---:|---:|---:|---:|
-| 10 000 clés, 32 o | kvstore (socket partagée) | 313 536 | 296 848 – 376 850 | 101,8 | 1040 | — |
-| 10 000 clés, 32 o | kvstore -r | 262 849 | 243 985 – 330 951 | 121,4 | 920 | — |
-| 10 000 clés, 32 o | kvstore -r + BMC | **467 597** | 445 943 – 491 336 | **68,0** | **140** | 95,2 % |
-| 100 000 clés, 32 o | kvstore (socket partagée) | 299 765 | 286 572 – 312 790 | 106,5 | 790 | — |
-| 100 000 clés, 32 o | kvstore -r | 279 064 | 277 505 – 284 813 | 114,3 | 1170 | — |
-| 100 000 clés, 32 o | kvstore -r + BMC | 316 353 | 300 752 – 329 148 | 100,5 | 4060 | 79,6 % |
-| 10 000 clés, 1000 o | kvstore (socket partagée) | 255 896 | 249 429 – 277 225 | 124,8 | 610 | — |
-| 10 000 clés, 1000 o | kvstore -r | 261 307 | 207 137 – 271 221 | 122,1 | 3830 | — |
-| 10 000 clés, 1000 o | kvstore -r + BMC | 249 425 | 236 788 – 256 855 | 127,9 | 3920 | 0,0 % |
+| 10 000 clés, 32 o | kvstore (socket partagée) | 385 418 | 344 116 – 489 966 | 82,8 | 110 | — |
+| 10 000 clés, 32 o | kvstore -r | 390 291 | 224 035 – 401 673 | 81,7 | 130 | — |
+| 10 000 clés, 32 o | kvstore -r + BMC | **530 878** | 524 395 – 543 885 | **60,1** | **80** | 95,2 % |
+| 100 000 clés, 32 o | kvstore (socket partagée) | 362 778 | 331 146 – 383 242 | 87,9 | 130 | — |
+| 100 000 clés, 32 o | kvstore -r | 235 740 | 226 311 – 395 695 | 135,4 | 190 | — |
+| 100 000 clés, 32 o | kvstore -r + BMC | 489 347 | 475 037 – 516 417 | 65,2 | 100 | 79,7 % |
+| 10 000 clés, 1000 o | kvstore (socket partagée) | 358 242 | 349 269 – 363 669 | 89,1 | 120 | — |
+| 10 000 clés, 1000 o | kvstore -r | 248 729 | 225 786 – 389 739 | 128,4 | 180 | — |
+| 10 000 clés, 1000 o | kvstore -r + BMC | 346 227 | 205 301 – 366 351 | 92,2 | 160 | 0,0 % |
 
 **Lecture.**
-- **Charge cacheable** : BMC passe le débit de 263 à 468 k req/s par rapport à `kvstore -r` (+78 %), la latence moyenne de 121 à 68 µs et le p99 de 920 à 140 µs, avec 95,2 % de hits. Les 4,8 % de miss viennent des collisions de la table à correspondance directe (10 000 clés dans 32 768 cases) : deux clés qui se partagent une case s'évincent, et la clé évincée repasse par `kvstore`.
-- **Beaucoup de clés** : le taux de succès tombe à 79,6 % (plus de clés que de cases) et le gain de débit à environ +13 % sur `kvstore -r`.
-- **Charge non cacheable** : BMC passe 249 k req/s contre 261 k pour `kvstore -r`, soit environ −5 % (−3 % par rapport à la socket partagée), dans la dispersion des mesures (207 à 271 k pour `kvstore -r`). Le surcoût est celui du programme XDP (analyse de chaque GET et un accès à la map) et du TC (rejet immédiat des réponses de plus de 512 octets). Il reste faible.
-- **p99** : des pics de l'ordre de 4 ms apparaissent dans plusieurs lignes (BMC avec 100 000 clés et avec grandes valeurs, mais aussi `kvstore -r` avec grandes valeurs, et dans des essais intermédiaires). Avec ces mesures je ne peux pas les attribuer à BMC : ils ressemblent à des préemptions de l'ordonnanceur sur 2 vCPU.
+- **Charge cacheable** : BMC passe le débit de 390 à 531 k req/s par rapport à `kvstore -r` (+36 %, et +38 % par rapport à `kvstore`), la latence moyenne de 82 à 60 µs et le p99 de 130 à 80 µs, avec 95,2 % de hits. Les 4,8 % de miss viennent des collisions de la table à correspondance directe (10 000 clés dans 32 768 cases) : deux clés qui se partagent une case s'évincent, et la clé évincée repasse par `kvstore`.
+- **Beaucoup de clés** : le taux de succès tombe à 79,7 % (plus de clés que de cases) mais BMC garde +35 % de débit sur `kvstore` (489 k contre 363 k req/s).
+- **Charge non cacheable** : BMC passe 346 k req/s contre 358 k pour `kvstore` (environ −3 %) et 249 k pour `kvstore -r`, dans la dispersion des mesures (205 à 366 k pour BMC). Le surcoût est celui du programme XDP (analyse de chaque GET et un accès à la map) et du TC (rejet immédiat des réponses de plus de 512 octets). Il reste faible.
+- **`kvstore -r` plus lent que `kvstore`** sur les charges « nombreuses » (236 k contre 363 k) et « grandes » (249 k contre 358 k) : je ne l'explique pas. Son écart min – max est très large (224 à 402 k req/s sur la charge cacheable), ses médianes sont donc peu fiables.
+- **p99** : les médianes restent toutes sous 190 µs. Les pics de l'ordre de 4 ms vus lors d'essais antérieurs n'apparaissent plus dans les médianes.
 
 **Précautions de lecture.**
-- La machine a **2 vCPU** et le client tourne sur la même : ce n'est pas le banc à deux machines et plusieurs cœurs de l'article. Sans épinglage, les mesures sont bimodales (un même cas a donné 463 k, 214 k et 207 k req/s selon le placement des processus par l'ordonnanceur) ; c'est pourquoi `PIN=1`.
-- `kvstore` est épinglé sur un seul cœur : la contention entre cœurs sur la socket partagée n'apparaît pas, donc `kvstore` et `kvstore -r` ne se distinguent pas ici. Le gain de `SO_REUSEPORT` se voit dans le banc de l'étape 1, non épinglé, avec ses réserves.
-- Sur `lo` en mode generic, le programme XDP s'exécute dans le contexte logiciel du processus qui envoie, c'est-à-dire sur le cœur de `loadgen` : le plafond de 468 k req/s est en partie celui du client. Avec une vraie carte en mode natif, le cœur qui reçoit le paquet est celui qui traite le GET.
+- La machine a **2 vCPU** et le client tourne sur la même : ce n'est pas le banc à deux machines et plusieurs cœurs de l'article. Sans épinglage, les mesures peuvent être bimodales (un même cas avait donné 463 k, 214 k et 207 k req/s lors d'essais antérieurs, selon le placement des processus par l'ordonnanceur) ; `PIN=1` existe pour cela. Ce dernier run n'est pas épinglé et les écarts entre répétitions atteignent 10 à 20 % (bien plus pour `kvstore -r`).
+- Le gain de `SO_REUSEPORT` se voit dans le banc de l'étape 1 (non relancé le 15 décembre), avec ses réserves ; il n'apparaît pas dans ce run.
+- Sur `lo` en mode generic, le programme XDP s'exécute dans le contexte logiciel du processus qui envoie, c'est-à-dire sur le cœur de `loadgen` : le plafond de 531 k req/s est en partie celui du client. Avec une vraie carte en mode natif, le cœur qui reçoit le paquet est celui qui traite le GET.
 - Les chiffres servent à comparer les configurations entre elles sur cette machine, pas à les comparer à ceux de l'article.
 
 ## 10. Limites et pistes
