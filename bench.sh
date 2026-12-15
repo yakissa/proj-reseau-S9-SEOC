@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Étapes 1 et 2 : débit de kvstore selon le nombre de threads, socket partagée vs SO_REUSEPORT.
 # usage: ./bench.sh [duree_s] [threads_loadgen] [fenetre]
 # Pour profiler la contention (étape 1) pendant un run :

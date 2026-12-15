@@ -3,13 +3,18 @@
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
-  outputs = { self, nixpkgs }:
+  outputs =
+    { self, nixpkgs }:
     let
-      systems = [ "x86_64-linux" "aarch64-linux" ];
+      systems = [
+        "x86_64-linux"
+        "aarch64-linux"
+      ];
       forAll = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
     in
     {
-      devShells = forAll (pkgs:
+      devShells = forAll (
+        pkgs:
         let
           # Les commandes eBPF demandent root. Sous NixOS, `sudo` remet un PATH minimal
           # (secure_path) : on repasse donc PATH et les variables utiles à travers `sudo env`.
@@ -76,7 +81,7 @@
             ${prologue}
             make -s all
             ${asRoot}
-            exec ./run_tests.sh
+            exec bash run_tests.sh
           '';
 
           bmc-eval = pkgs.writeShellScriptBin "bmc-eval" ''
@@ -98,11 +103,26 @@
         {
           default = pkgs.mkShell {
             packages = [
-              pkgs.gnumake pkgs.gcc pkgs.llvmPackages.clang
-              pkgs.libbpf pkgs.elfutils pkgs.zlib
-              pkgs.python3 pkgs.iproute2 pkgs.util-linux pkgs.procps pkgs.gawk pkgs.coreutils
-              pkgs.bpftools pkgs.linuxPackages.perf
-              bmc-build bmc-load bmc-run bmc-tests bmc-eval bmc-detach
+              pkgs.gnumake
+              pkgs.gcc
+              pkgs.llvmPackages.clang
+              pkgs.libbpf
+              pkgs.elfutils
+              pkgs.zlib
+              pkgs.python3
+              pkgs.iproute2
+              pkgs.util-linux
+              pkgs.procps
+              pkgs.gawk
+              pkgs.coreutils
+              pkgs.bpftools
+              pkgs.linuxPackages.perf
+              bmc-build
+              bmc-load
+              bmc-run
+              bmc-tests
+              bmc-eval
+              bmc-detach
             ];
 
             # Les durcissements de la chaîne Nix (pile, zerocallusedregs...) cassent `clang -target bpf`.
@@ -118,6 +138,7 @@
               echo "Commandes : bmc-build | bmc-load [objet.bpf.o] | bmc-run [vanilla|sr|bmc] | bmc-tests | bmc-eval [d] [n] | bmc-detach"
             '';
           };
-        });
+        }
+      );
     };
 }

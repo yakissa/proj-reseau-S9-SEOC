@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Étape 7 : évaluation. Compare trois configurations sur trois charges (GET UDP, loi de Zipf 0,99) :
 #   vanilla : kvstore, une socket UDP partagée
 #   sr      : kvstore -r, SO_REUSEPORT (équivalent MemcachedSR)

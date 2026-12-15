@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Lance tous les tests :
 #   1. tests fonctionnels de kvstore (partagé puis SO_REUSEPORT)         [sans root]
 #   2. tests unitaires des programmes XDP via BPF_PROG_TEST_RUN          [root]
