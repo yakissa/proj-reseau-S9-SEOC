@@ -21,6 +21,18 @@ SRV_THREADS=2; LG_THREADS=2; WIN=16
 KV_PIN=""; LG_PIN=""
 [ "${PIN:-0}" = 1 ] && { KV_PIN="taskset -c 1"; LG_PIN="taskset -c 0"; }
 LOADS=${LOADS:-"petites nombreuses grandes"}
+# Charger les programmes eBPF demande root : sans cela le loader quitte aussitôt et les mesures BMC seraient faussées.
+if [ "$EUID" -ne 0 ]; then
+  echo "ERREUR : lancez ce script avec sudo (sudo ./eval.sh 5 5)" >&2
+  exit 1
+fi
+# Un XDP ou un qdisc clsact resté sur lo (loader tué sans nettoyage) fausse toutes les mesures,
+# y compris celles de kvstore seul, et empêche le loader de s'attacher.
+if ip link show lo 2>/dev/null | grep -q xdp || tc filter show dev lo egress 2>/dev/null | grep -q .; then
+  echo "ERREUR : un programme XDP ou TC est déjà attaché à lo. Retirez-le avant de relancer :" >&2
+  echo "  ip link set dev lo xdpgeneric off; tc qdisc del dev lo clsact" >&2
+  exit 1
+fi
 mkdir -p results
 CSV=results/eval.csv
 LOADER_OUT=$(mktemp)    # fichier propre à ce run (pas de /tmp/... fixe : root ne peut pas écrire dans le fichier d'un autre utilisateur)
@@ -47,6 +59,11 @@ run_case() { # charge config clés taille
   if [ "$cfg" = bmc ]; then
     ./bmc_loader bmc.bpf.o -i lo -m generic > $LOADER_OUT 2>&1 & lpid=$!
     sleep 1
+    if ! kill -0 $lpid 2>/dev/null; then      # le loader s'est arrêté : on montre pourquoi et on abandonne
+      echo "ERREUR : bmc_loader a quitté dès le démarrage. Sa sortie :" >&2
+      cat $LOADER_OUT >&2
+      lpid=""; exit 1
+    fi
   fi
   $LG_PIN ./loadgen -t $LG_THREADS -w $WIN -d $WARM -k $keys -v $vsize > /dev/null      # préchauffage
   if [ "$cfg" = bmc ]; then kill -USR1 $lpid; sleep 0.3; fi
