@@ -7,6 +7,8 @@ set -e
 cd "$(dirname "$0")"
 DUR=${1:-5}; LG_THREADS=${2:-4}; WIN=${3:-32}
 
+mkdir -p results
+exec > >(tee results/bench.txt)      # la sortie est conservée dans results/bench.txt
 printf "%-12s %-8s %12s %10s %10s\n" mode threads req/s lat_us hit%
 for mode in shared reuseport; do
   for t in 1 2 4 8; do

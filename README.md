@@ -237,3 +237,16 @@ sudo PIN=1 ./eval.sh 4 5 2          # durée de mesure, répétitions, préchauf
 - Invalidation : première commande du segment seulement, et fenêtre de course décrite à l'étape 6.
 - Mode generic : `bpf_xdp_adjust_tail` peut échouer faute de place derrière le paquet (`tx_fail`). Le mode natif est le cas nominal.
 - Pistes : balayer plusieurs commandes par segment TCP avec une boucle bornée, fermer la fenêtre de course (par exemple en marquant la case « en cours de modification »), cache plus grand ou associatif à plusieurs voies, mesure sur deux machines avec une carte supportant XDP natif.
+
+## Limites connues
+
+- **Cache** : clés ≤ 64 o, réponse complète ≤ 512 o (les « grandes valeurs » de 1000 o ne sont jamais
+  servies par XDP), 32 768 entrées en correspondance directe (une collision écrase l'entrée précédente).
+- **Cohérence** : un `set`/`delete` TCP invalide l'entrée dans XDP, puis ouvre une quarantaine
+  (`--quarantine-ms`, 20 ms par défaut) pendant laquelle le TC egress ne remplit plus la case. Cela
+  ferme la course « GET lu avant l'application du set, réponse émise après l'invalidation » ; c'est
+  une borne temporelle, pas une garantie absolue. `set`/`delete` en UDP sont refusés par `kvstore`.
+  XDP ne reconnaît un `set`/`delete` qu'au début d'un segment TCP : un `set` enchaîné après une autre commande (pipelining) ou une clé coupée entre deux segments ne sont pas vus.
+- **Mesures** : sur `lo` en mode `generic`, client et serveur sur la même machine ; les écarts entre
+  répétitions atteignent 10 à 20 %. Le gain n'est pas comparable à celui de l'article.
+- `bench.sh` enregistre sa sortie dans `results/bench.txt`.

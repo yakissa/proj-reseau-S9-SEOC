@@ -76,7 +76,7 @@ static int build_pkt(u8 *buf, const char *payload, const struct pkt_opts *o)
 
 struct env {
     struct bpf_object *obj;
-    int prog_fd, tc_fd, stats_fd, cache_fd, ncpu;
+    int prog_fd, tc_fd, stats_fd, cache_fd, cfg_fd, ncpu;
 };
 
 static int load(struct env *e, const char *path, int want_cache)
@@ -94,6 +94,7 @@ static int load(struct env *e, const char *path, int want_cache)
     e->tc_fd = tc ? bpf_program__fd(tc) : -1;
     e->stats_fd = bpf_map__fd(bpf_object__find_map_by_name(e->obj, "stats"));
     int cfg_fd = bpf_map__fd(bpf_object__find_map_by_name(e->obj, "cfg"));
+    e->cfg_fd = cfg_fd;
     e->cache_fd = want_cache ? bpf_map__fd(bpf_object__find_map_by_name(e->obj, "cache")) : -1;
     e->ncpu = libbpf_num_possible_cpus();
     u32 zero = 0, port = PORT;
@@ -463,6 +464,34 @@ static void test_step6(void)
     tcp_write(&e, "autre port TCP : entrée conservée", "invk", "set invk 0 0 3\r\nnew\r\n", 5, 80, 0);
     tcp_write(&e, "get en TCP : entrée conservée", "invk", "get invk\r\n", 5, PORT, 0);
     tcp_write(&e, "segment sans charge utile : conservée", "invk", "", 5, PORT, 0);
+
+    // --- clé de 64 octets (MAX_KEY_LEN) : servie par le XDP comme les autres ---
+    char k64[MAX_KEY_LEN + 1];
+    memset(k64, 'k', MAX_KEY_LEN); k64[MAX_KEY_LEN] = 0;
+    tc_fill(&e, k64, 1, "v64");
+    check_reply(&e, "clé de 64 octets : FILL puis HIT", k64, 1, "v64");
+
+    // --- quarantaine : après un set, le TC ne doit pas remplir la case ---
+    u32 qidx = CFG_QUARANTINE_MS, qms = 60000;
+    bpf_map_update_elem(e.cfg_fd, &qidx, &qms, 0);
+    tc_fill(&e, "quark", 0, "old");
+    tcp_write(&e, "quarantaine : set invalide", "quark", "set quark 0 0 3\r\nnew\r\n", 5, PORT, 1);
+    u64 f0 = stat_get(&e, STAT_FILL);
+    tc_fill(&e, "quark", 0, "old");                      // réponse GET tardive, périmée
+    CHECK(stat_get(&e, STAT_FILL) == f0, "quarantaine : fill accepté pendant la quarantaine");
+    {
+        struct pkt_opts o = {0};
+        expect_pass(&e, "quarantaine : valeur périmée absente du cache", "get quark\r\n", o);
+    }
+    qms = 0;                                             // quarantaine finie : le remplissage reprend
+    bpf_map_update_elem(e.cfg_fd, &qidx, &qms, 0);
+    {   // block_until est encore dans le futur : on le remet à 0 via une mise à jour de l'entrée
+        struct cache_entry z; memset(&z, 0, sizeof z);
+        u32 idx = fnv1a("quark", 5) & (CACHE_ENTRIES - 1);
+        bpf_map_update_elem(e.cache_fd, &idx, &z, BPF_F_LOCK);
+    }
+    tc_fill(&e, "quark", 0, "fresh");
+    check_reply(&e, "quarantaine levée : FILL puis HIT", "quark", 0, "fresh");
 
     CHECK(stat_get(&e, STAT_TX_FAIL) == 0, "tx_fail non nul");
     bpf_object__close(e.obj);

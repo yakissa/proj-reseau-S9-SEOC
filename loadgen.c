@@ -19,7 +19,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define HIST_BUCKETS 2000      // pas de 10 us -> 20 ms
+#define HIST_BUCKETS 10000     // pas de 10 us -> 100 ms
 
 static const char *host = "127.0.0.1";
 static int port = 11211, nthreads = 2, window = 16, duration = 5, nkeys = 10000, vsize = 32;
@@ -108,6 +108,7 @@ static void *worker(void *arg)
 
     uint64_t rng = 0x9E3779B97F4A7C15ull ^ (uint64_t)(uintptr_t)st ^ now_ns();
     static __thread uint64_t sent_at[65536];
+    static __thread uint8_t pending[65536];   // requêtes de la fenêtre courante sans réponse
     uint16_t next_id = 0;
 
     #define SEND_ONE() do {                                                     \
@@ -119,6 +120,7 @@ static void *worker(void *arg)
         memcpy(pkt + 8, "get ", 4); memcpy(pkt + 12, key, kl);                  \
         memcpy(pkt + 12 + kl, "\r\n", 2);                                       \
         sent_at[id] = now_ns();                                                 \
+        pending[id] = 1;                                                        \
         if (send(fd, pkt, 14 + kl, 0) >= 0) st->sent++;                         \
     } while (0)
 
@@ -131,12 +133,16 @@ static void *worker(void *arg)
         if (n < 8) {
             if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {   // perte : on relance la fenêtre
                 st->timeouts++;
+                memset(pending, 0, sizeof(pending));    // réponses tardives ignorées ensuite
                 for (int i = 0; i < window; i++)
                     SEND_ONE();
             }
             continue;
         }
         uint16_t id = ((uint8_t)rbuf[0] << 8) | (uint8_t)rbuf[1];
+        if (!pending[id])                      // réponse tardive ou en double : ni comptée ni remplacée
+            continue;
+        pending[id] = 0;
         double us = (now_ns() - sent_at[id]) / 1000.0;
         st->recv++;
         st->lat_sum_us += us;
@@ -171,6 +177,10 @@ int main(int argc, char **argv)
         }
     }
 
+    if (nthreads < 1 || window < 1 || window > 60000 || nkeys < 1) {
+        fprintf(stderr, "paramètres invalides (threads>=1, 1<=fenêtre<=60000, clés>=1)\n");
+        return 2;
+    }
     cdf = malloc(nkeys * sizeof(double));
     double sum = 0;
     for (int i = 0; i < nkeys; i++)
@@ -186,7 +196,7 @@ int main(int argc, char **argv)
 
     struct stats *st = aligned_alloc(64, sizeof(struct stats) * nthreads);
     memset(st, 0, sizeof(struct stats) * nthreads);
-    pthread_t th[256];
+    pthread_t *th = calloc(nthreads, sizeof(*th));
     for (int i = 0; i < nthreads; i++)
         pthread_create(&th[i], NULL, worker, &st[i]);
 

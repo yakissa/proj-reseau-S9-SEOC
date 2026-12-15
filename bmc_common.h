@@ -17,6 +17,11 @@ typedef uint64_t u64;
 
 #define SERVER_PORT_DEFAULT 11211
 
+// Indices de la map "cfg" (tableau de u32)
+#define CFG_PORT          0          // port du serveur (ordre hôte)
+#define CFG_QUARANTINE_MS 1          // durée pendant laquelle un set/delete interdit le remplissage TC
+#define QUARANTINE_MS_DEFAULT 20
+
 // Compteurs (map "stats", tableau per-CPU)
 enum stat_idx {
     STAT_RX_TOTAL,      // paquets vus par le hook XDP
@@ -53,6 +58,7 @@ struct cache_entry {
     u32 hash;                        // FNV-1a 32 bits de la clé
     u16 klen;
     u16 len;                         // taille utile de data
+    u64 block_until;                 // ktime (ns) : pas de remplissage TC avant cet instant
     char key[MAX_KEY_LEN];
     char data[MAX_DATA] __attribute__((aligned(8)));   // réponse Memcached complète
 };

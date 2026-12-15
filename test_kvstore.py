@@ -55,6 +55,9 @@ ok &= check("écrasement", tcp(b"set foo 0 0 4\r\nbaz!\r\nget foo\r\n"),
 ok &= check("delete", tcp(b"delete foo\r\n"), b"DELETED\r\n")
 ok &= check("delete absent", tcp(b"delete foo\r\n"), b"NOT_FOUND\r\n")
 ok &= check("get après delete", udp(b"get foo\r\n"), b"END\r\n")
+ok &= check("set UDP refusé", udp(b"set udpk 0 0 1\r\nx\r\n"), b"SERVER_ERROR set/delete not allowed over UDP\r\n")
+ok &= check("set UDP sans effet", udp(b"get udpk\r\n"), b"END\r\n")
+ok &= check("delete UDP refusé", udp(b"delete udpk\r\n"), b"SERVER_ERROR set/delete not allowed over UDP\r\n")
 ok &= check("commande inconnue", tcp(b"bogus\r\n"), b"ERROR\r\n")
 
 print("\nTous les tests passent." if ok else "\nCertains tests échouent.")

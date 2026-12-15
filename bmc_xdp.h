@@ -25,7 +25,7 @@ struct {
 // Configuration écrite par le loader : cfg[0] = port du serveur (ordre hôte).
 struct {
     __uint(type, BPF_MAP_TYPE_ARRAY);
-    __uint(max_entries, 1);
+    __uint(max_entries, 2);
     __type(key, u32);
     __type(value, u32);
 } cfg SEC(".maps");

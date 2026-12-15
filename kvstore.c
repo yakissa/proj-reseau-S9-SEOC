@@ -459,6 +459,12 @@ static void *udp_thread(void *arg)
         size_t off = UDP_HDR_LEN, len = (size_t)n;
         while (off < len) {
             size_t consumed = 0;
+            /* Écritures réservées au TCP : le cache XDP n'invalide que les set/delete TCP. */
+            if (len - off >= 4 && (!memcmp(in + off, "set ", 4) ||
+                (len - off >= 7 && !memcmp(in + off, "delete ", 7)))) {
+                buf_puts(&out, "SERVER_ERROR set/delete not allowed over UDP\r\n");
+                break;
+            }
             int r = process_request(in + off, len - off, &out, &consumed);
             if (r == NEED_MORE) {
                 buf_puts(&out, "CLIENT_ERROR incomplete request\r\n");

@@ -23,7 +23,9 @@ KV_PIN=""; LG_PIN=""
 LOADS=${LOADS:-"petites nombreuses grandes"}
 mkdir -p results
 CSV=results/eval.csv
-echo "charge,config,req_s,lat_moy_us,p99_us,hit_pct" > $CSV
+LOADER_OUT=$(mktemp)    # fichier propre à ce run (pas de /tmp/... fixe : root ne peut pas écrire dans le fichier d'un autre utilisateur)
+CSV_NEW=$(mktemp)      # écrit à part : un run interrompu ne détruit plus le CSV précédent
+echo "charge,config,req_s,lat_moy_us,p99_us,hit_pct" > $CSV_NEW
 
 kpid=""; lpid=""
 cleanup() {
@@ -31,7 +33,7 @@ cleanup() {
   [ -n "$kpid" ] && kill $kpid 2>/dev/null && wait $kpid 2>/dev/null
   kpid=""; lpid=""
 }
-trap cleanup EXIT
+trap 'cleanup; rm -f "$LOADER_OUT" "$CSV_NEW"' EXIT
 
 snap_val() { # $1 = fichier, $2 = n-ième SNAP, $3 = compteur
   grep '^SNAP' "$1" | sed -n "${2}p" | grep -o "$3=[0-9]*" | cut -d= -f2
@@ -43,7 +45,7 @@ run_case() { # charge config clés taille
   $KV_PIN ./kvstore $flags 2>/dev/null & kpid=$!
   sleep 0.4
   if [ "$cfg" = bmc ]; then
-    ./bmc_loader bmc.bpf.o -i lo -m generic > /tmp/eval_loader.out 2>&1 & lpid=$!
+    ./bmc_loader bmc.bpf.o -i lo -m generic > $LOADER_OUT 2>&1 & lpid=$!
     sleep 1
   fi
   $LG_PIN ./loadgen -t $LG_THREADS -w $WIN -d $WARM -k $keys -v $vsize > /dev/null      # préchauffage
@@ -53,8 +55,8 @@ run_case() { # charge config clés taille
   if [ "$cfg" = bmc ]; then
     kill -USR1 $lpid; sleep 0.3
     local g1 g2 h1 h2
-    g1=$(snap_val /tmp/eval_loader.out 1 get_requete); g2=$(snap_val /tmp/eval_loader.out 2 get_requete)
-    h1=$(snap_val /tmp/eval_loader.out 1 hit_cache);   h2=$(snap_val /tmp/eval_loader.out 2 hit_cache)
+    g1=$(snap_val $LOADER_OUT 1 get_requete); g2=$(snap_val $LOADER_OUT 2 get_requete)
+    h1=$(snap_val $LOADER_OUT 1 hit_cache);   h2=$(snap_val $LOADER_OUT 2 hit_cache)
     hit=$(awk -v g=$((g2 - g1)) -v h=$((h2 - h1)) 'BEGIN { printf "%.1f", g ? 100 * h / g : 0 }')
   fi
   cleanup
@@ -63,7 +65,7 @@ run_case() { # charge config clés taille
   rps=$(echo "$res" | awk '/debit/ {print $3}')
   lat=$(echo "$res" | awk '/latence/ {print $4}')
   p99=$(echo "$res" | awk '/latence/ {print $7}' | tr -d '~')
-  echo "$load,$cfg,$rps,$lat,$p99,$hit" >> $CSV
+  echo "$load,$cfg,$rps,$lat,$p99,$hit" >> $CSV_NEW
   printf "  %-11s %-8s %10s req/s   moy %6s us   p99 %5s us   hit BMC %s\n" "$load" "$cfg" "$rps" "$lat" "$p99" "$hit"
 }
 
@@ -80,6 +82,9 @@ for r in $(seq 1 $REP); do
   done
 done
 
+chmod 644 "$CSV_NEW"                 # mktemp crée en 600 : le fichier doit rester lisible hors root
+mv "$CSV_NEW" "$CSV"
+[ -n "$SUDO_UID" ] && chown "$SUDO_UID:$SUDO_GID" "$CSV"
 python3 - $CSV > results/eval.md <<'EOF'
 import csv, statistics, sys
 rows = list(csv.DictReader(open(sys.argv[1])))

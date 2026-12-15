@@ -3,7 +3,7 @@
 // pré-remplit éventuellement le cache, et affiche les compteurs chaque seconde.
 //
 // usage: sudo ./bmc_loader <objet.bpf.o> -i <iface> [-m generic|native] [-P port]
-//                          [--fill N] [--vsize V] [--set cle=valeur]... [-d secondes]
+//                          [--fill N] [--vsize V] [--quarantine-ms N] [--set cle=valeur]... [-d secondes]
 //
 //   --fill N   remplit le cache avec key_00000000 .. key_(N-1) (mêmes clés/valeurs que "loadgen").
 //              Inutile avec bmc.bpf.o : le programme TC remplit le cache tout seul.
@@ -91,11 +91,12 @@ int main(int argc, char **argv)
     const char *obj_path = NULL, *ifname = NULL, *mode = "auto";
     int port = SERVER_PORT_DEFAULT, fill = 0, vsize = 32, duration = 0;
     const char *sets[64];
+    u32 quarantine = QUARANTINE_MS_DEFAULT;
     int nsets = 0;
 
     static const struct option longopts[] = {
         {"fill", required_argument, 0, 'F'}, {"vsize", required_argument, 0, 'V'},
-        {"set", required_argument, 0, 'S'},  {0, 0, 0, 0},
+        {"set", required_argument, 0, 'S'},  {"quarantine-ms", required_argument, 0, 'Q'},  {0, 0, 0, 0},
     };
     int opt;
     while ((opt = getopt_long(argc, argv, "i:m:P:d:", longopts, NULL)) != -1) {
@@ -106,6 +107,7 @@ int main(int argc, char **argv)
         case 'd': duration = atoi(optarg); break;
         case 'F': fill = atoi(optarg); break;
         case 'V': vsize = atoi(optarg); break;
+        case 'Q': quarantine = (u32)atoi(optarg); break;
         case 'S': if (nsets < 64) sets[nsets++] = optarg; break;
         default: goto usage;
         }
@@ -113,7 +115,7 @@ int main(int argc, char **argv)
     if (optind >= argc || !ifname) {
 usage:
         fprintf(stderr, "usage: %s <objet.bpf.o> -i <iface> [-m generic|native] [-P port] "
-                        "[--fill N] [--vsize V] [--set cle=valeur]... [-d secondes]\n", argv[0]);
+                        "[--fill N] [--vsize V] [--quarantine-ms N] [--set cle=valeur]... [-d secondes]\n", argv[0]);
         return 2;
     }
     obj_path = argv[optind];
@@ -154,6 +156,8 @@ usage:
 
     u32 zero = 0, uport = port;
     bpf_map_update_elem(bpf_map__fd(cfg_map), &zero, &uport, 0);
+    u32 qidx = CFG_QUARANTINE_MS;
+    bpf_map_update_elem(bpf_map__fd(cfg_map), &qidx, &quarantine, 0);
 
     if (cache_map) {
         int cfd = bpf_map__fd(cache_map);

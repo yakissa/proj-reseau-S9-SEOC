@@ -47,50 +47,19 @@ static __always_inline u16 ip_checksum(struct iphdr *ip)
 /* Étape 6 : invalidation sur set / delete (TCP)                       */
 /* ------------------------------------------------------------------ */
 
-// Si le paquet est un segment TCP vers le serveur dont la charge utile commence par
-// "set <clé> " ou "delete <clé>", invalide l'entrée du cache correspondante.
-// Le paquet n'est jamais modifié : l'appelant renvoie XDP_PASS, kvstore traite la commande.
-static __always_inline void invalidate_on_write(void *data, void *end)
+// Invalide l'entrée de la clé qui commence à d[k] (jusqu'au premier espace ou \r, d[] contient
+// n octets utiles) et ouvre une quarantaine : pendant CFG_QUARANTINE_MS, le TC egress ne remplit
+// plus cette case. Cela couvre la course « GET UDP lu avant que kvstore applique le set, réponse
+// émise après l'invalidation » : sans quarantaine, cette ancienne valeur serait remise dans le cache.
+static __noinline void invalidate_key(const char *d, u32 k, u32 n)
 {
-    struct ethhdr *eth = data;
-    if ((void *)(eth + 1) > end || eth->h_proto != bpf_htons(ETH_P_IP))
-        return;
-    struct iphdr *ip = (void *)(eth + 1);
-    if ((void *)(ip + 1) > end || ip->ihl != 5 || ip->protocol != IPPROTO_TCP)
-        return;
-    struct tcphdr *tcp = (void *)(ip + 1);
-    if ((void *)(tcp + 1) > end)
-        return;
-
-    u32 zero = 0;
-    u32 *port = bpf_map_lookup_elem(&cfg, &zero);
-    if (!port || tcp->dest != bpf_htons((u16)*port))
-        return;
-
-    // La charge utile commence après les options TCP (doff est en mots de 4 octets).
-    u32 off = tcp->doff * 4;
-    if (off < sizeof(*tcp) || off > 60)
-        return;
-    u8 *p = (u8 *)tcp + off;
-    if (p + 7 > (u8 *)end)
-        return;
-
-    u8 *key;
-    if (p[0] == 's' && p[1] == 'e' && p[2] == 't' && p[3] == ' ')
-        key = p + 4;
-    else if (p[0] == 'd' && p[1] == 'e' && p[2] == 'l' && p[3] == 'e' &&
-             p[4] == 't' && p[5] == 'e' && p[6] == ' ')
-        key = p + 7;
-    else
-        return;
-
-    // Hachage de la clé jusqu'au premier espace ou \r.
     u32 hash = FNV_OFFSET, klen = 0;
     int found = 0;
     for (int i = 0; i <= MAX_KEY_LEN; i++) {
-        if ((void *)(key + i + 1) > end)
+        u32 pos = k + i;
+        if (pos >= n)
             return;                          // ligne coupée par la fin du segment : on ne sait pas
-        u8 c = key[i];
+        u8 c = d[pos & (MAX_DATA - 1)];
         if (c == ' ' || c == '\r') {
             klen = i;
             found = 1;
@@ -107,15 +76,77 @@ static __always_inline void invalidate_on_write(void *data, void *end)
     struct cache_entry *e = bpf_map_lookup_elem(&cache, &idx);
     if (!e)
         return;
+    u32 qkey = CFG_QUARANTINE_MS;
+    u32 *qms = bpf_map_lookup_elem(&cfg, &qkey);
+    u64 until = 0;
+    if (qms && *qms)
+        until = bpf_ktime_get_ns() + (u64)*qms * 1000000ull;
     int done = 0;
     bpf_spin_lock(&e->lock);
     if (e->valid && e->hash == hash) {       // même hachage : même clé (ou collision FNV, sans gravité)
         e->valid = 0;
         done = 1;
     }
+    if (until > e->block_until)
+        e->block_until = until;              // même sans entrée valide : une réponse GET peut être en vol
     bpf_spin_unlock(&e->lock);
     if (done)
         stat_inc(STAT_INVAL);
+}
+
+// Si le paquet est un segment TCP vers le serveur, cherche dans le début de la charge utile
+// une commande "set <clé> " ou "delete <clé>" au début de la charge utile et invalide l'entrée.
+// Le paquet n'est jamais modifié : l'appelant renvoie XDP_PASS, kvstore traite la commande.
+// Le début de la charge utile est copié dans le tampon per-CPU : le vérifieur n'a ainsi à suivre
+// aucun pointeur de paquet à décalage variable.
+// Limites : un set enchaîné après une autre commande dans le même segment (pipelining), ou une
+// clé coupée entre deux segments TCP, n'est pas vu.
+#define SCAN_BYTES 128           // octets de charge utile copiés
+static __always_inline void invalidate_on_write(struct xdp_md *ctx)
+{
+    void *data = (void *)(long)ctx->data;
+    void *end = (void *)(long)ctx->data_end;
+    struct ethhdr *eth = data;
+    if ((void *)(eth + 1) > end || eth->h_proto != bpf_htons(ETH_P_IP))
+        return;
+    struct iphdr *ip = (void *)(eth + 1);
+    if ((void *)(ip + 1) > end || ip->ihl != 5 || ip->protocol != IPPROTO_TCP)
+        return;
+    struct tcphdr *tcp = (void *)(ip + 1);
+    if ((void *)(tcp + 1) > end)
+        return;
+
+    u32 zero = CFG_PORT;
+    u32 *port = bpf_map_lookup_elem(&cfg, &zero);
+    if (!port || tcp->dest != bpf_htons((u16)*port))
+        return;
+
+    // La charge utile commence après les options TCP (doff est en mots de 4 octets).
+    u32 doff = tcp->doff * 4;
+    if (doff < sizeof(*tcp) || doff > 60)
+        return;
+    u32 poff = sizeof(*eth) + sizeof(*ip) + doff;
+    u32 total = (u32)((long)end - (long)data);
+    if (total <= poff)
+        return;
+    u32 n = total - poff;
+    if (n > SCAN_BYTES)
+        n = SCAN_BYTES;
+    if (n < 8)
+        return;
+
+    struct scratch *sc = bpf_map_lookup_elem(&scratch_map, &zero);
+    if (!sc || bpf_xdp_load_bytes(ctx, poff, sc->d, n))
+        return;
+    const char *d = sc->d;
+
+    // Seule une commande au tout début du segment est reconnue (pas de recherche plus loin :
+    // une boucle de recherche fait exploser le temps de vérification du noyau).
+    if (d[0] == 's' && d[1] == 'e' && d[2] == 't' && d[3] == ' ')
+        invalidate_key(d, 4, n);
+    else if (d[0] == 'd' && d[1] == 'e' && d[2] == 'l' && d[3] == 'e' &&
+             d[4] == 't' && d[5] == 'e' && d[6] == ' ')
+        invalidate_key(d, 7, n);
 }
 
 /* ------------------------------------------------------------------ */
@@ -133,7 +164,7 @@ int bmc_rx(struct xdp_md *ctx)
     u8 *mc, *key;
 
     if (!parse_get_request(data, end, &eth, &ip, &udp, &mc, &key)) {
-        invalidate_on_write(data, end);      // TCP vers le serveur ? set / delete ?
+        invalidate_on_write(ctx);      // TCP vers le serveur ? set / delete ?
         return XDP_PASS;
     }
 
@@ -369,7 +400,12 @@ int bmc_tx(struct __sk_buff *skb)
     if (!e)
         return TC_ACT_OK;
 
+    u64 now = bpf_ktime_get_ns();
+    int blocked = 0;
     bpf_spin_lock(&e->lock);
+    if (now < e->block_until) {
+        blocked = 1;                         // set/delete récent : cette réponse est peut-être périmée
+    } else {
     e->hash = hash;
     e->klen = klen;
     e->len = plen;
@@ -384,8 +420,11 @@ int bmc_tx(struct __sk_buff *skb)
         ((u64 *)e->data)[i] = ((u64 *)sc->d)[i];
     }
     e->valid = 1;
+    }
     bpf_spin_unlock(&e->lock);
 
+    if (blocked)
+        return TC_ACT_OK;
     stat_inc(STAT_FILL);
     return TC_ACT_OK;
 }
